@@ -1,0 +1,328 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private customer profile and default shipping address, strictly isolated per authenticated user ID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth unique user ID matching the document ID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Customer full name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+          "description": "Customer email address."
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 30,
+          "description": "Customer contact phone number."
+        },
+        "addressLine1": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200,
+          "description": "Default street address line 1."
+        },
+        "addressLine2": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200,
+          "description": "Default apartment, landmark, or address line 2."
+        },
+        "city": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100,
+          "description": "Default city."
+        },
+        "postalCode": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 20,
+          "description": "Default postal or PIN code."
+        },
+        "country": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "Default shipping country."
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["Atelier Member"],
+          "description": "System-assigned membership tier, immutable by clients."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": ["uid", "name", "email", "tier", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Immutable customer order record strictly scoped to its owning userId.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40,
+          "pattern": "^[A-Z0-9\\-]+$",
+          "description": "Unique order identifier matching the document ID."
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Human-readable order placement date."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Confirmed · Preparing Shipment"],
+          "description": "Combined order status set on creation."
+        },
+        "deliveryStatus": {
+          "type": "string",
+          "enum": ["Preparing Shipment"],
+          "description": "Current delivery status."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["card", "cod"],
+          "description": "Selected payment method."
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["Paid (Card / UPI)", "Pending (Cash on Delivery)"],
+          "description": "Payment settlement status matching paymentMethod."
+        },
+        "subtotal": {
+          "type": "number",
+          "description": "Order subtotal in INR before tax."
+        },
+        "tax": {
+          "type": "number",
+          "description": "Estimated tax amount in INR."
+        },
+        "total": {
+          "type": "number",
+          "description": "Final order total in INR."
+        },
+        "itemCount": {
+          "type": "integer",
+          "description": "Total unit count across all items in the order."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Primary product title summary."
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400,
+          "description": "Concise item count and shipping summary."
+        },
+        "image": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "pattern": "^https://.+",
+          "description": "HTTPS thumbnail image URL for the primary ordered item."
+        },
+        "productSlug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[a-z0-9\\-]+$",
+          "description": "Optional slug linking back to the primary ordered product."
+        },
+        "shippingName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Recipient full name."
+        },
+        "shippingPhone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30,
+          "description": "Recipient phone number."
+        },
+        "shippingAddress": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 250,
+          "description": "Shipping street address."
+        },
+        "shippingCity": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Shipping city and postal code."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when order was placed."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when order was recorded."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "date",
+        "status",
+        "deliveryStatus",
+        "paymentMethod",
+        "paymentStatus",
+        "subtotal",
+        "tax",
+        "total",
+        "itemCount",
+        "title",
+        "summary",
+        "image",
+        "shippingName",
+        "shippingPhone",
+        "shippingAddress",
+        "shippingCity",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrderItem": {
+      "title": "OrderItem",
+      "description": "Individual purchased product line item stored under its parent order.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID matching parent order."
+        },
+        "orderId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40,
+          "pattern": "^[A-Z0-9\\-]+$",
+          "description": "Parent order ID."
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[a-z0-9\\-]+$",
+          "description": "Catalog product slug."
+        },
+        "sku": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[A-Z0-9\\-]+$",
+          "description": "Catalog SKU."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Product name at time of purchase."
+        },
+        "size": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Purchased size."
+        },
+        "color": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Purchased color."
+        },
+        "price": {
+          "type": "number",
+          "description": "Unit price in INR at time of purchase."
+        },
+        "qty": {
+          "type": "integer",
+          "description": "Quantity purchased (1-10)."
+        },
+        "lineTotal": {
+          "type": "number",
+          "description": "Computed price * qty in INR."
+        },
+        "image": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "pattern": "^https://.+",
+          "description": "HTTPS product image URL."
+        }
+      },
+      "required": [
+        "userId",
+        "orderId",
+        "slug",
+        "sku",
+        "name",
+        "size",
+        "color",
+        "price",
+        "qty",
+        "lineTotal",
+        "image"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private customer profile and default shipping address, readable and writable only by the owning userId."
+    },
+    "/users/{userId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Immutable customer order history documents isolated strictly under the owning userId."
+    },
+    "/users/{userId}/orders/{orderId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/OrderItem" },
+      "description": "Purchased line items created atomically with the parent order and strictly readable only by the owning userId."
+    }
+  }
+}

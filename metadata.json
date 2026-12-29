@@ -1,0 +1,6 @@
+{
+  "name": "URBAN THREAD",
+  "description": "Contemporary editorial fashion storefront featuring menswear, womenswear, footwear, fragrances, eyewear, watches, bags, and everyday accessories.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

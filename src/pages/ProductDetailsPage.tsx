@@ -1,14 +1,52 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Loader2, Minus, Plus, Ruler, X } from 'lucide-react';
-import { formatINR, getProductBySlug, PRODUCTS } from '../data/catalog';
+import { formatINR, Product, PRODUCTS } from '../data/catalog';
 import { useStore } from '../context/StoreContext';
 import { ImageWithFallback } from '../components/ImageWithFallback';
 import { ProductCard } from '../components/ProductCard';
 import { Reveal } from '../components/Reveal';
 
 export function ProductDetailsPage({ slug }: { slug: string }) {
+  const { navigate } = useStore();
+  const product = PRODUCTS.find((p) => p.slug === slug);
+
+  if (!product) {
+    return (
+      <div className="flex-1 max-w-4xl mx-auto w-full px-gutter-lg lg:px-gutter-2xl py-section flex flex-col items-center justify-center text-center">
+        <span className="font-label text-label-md uppercase tracking-widest text-light-on-surface-variant">
+          404 · Unavailable
+        </span>
+        <h1 className="font-headline text-headline-lg-mobile lg:text-headline-lg text-light-on-surface mt-gutter-sm text-balance">
+          Product Not Found
+        </h1>
+        <p className="font-body text-body-md text-light-on-surface-variant mt-gutter-md max-w-lg text-pretty">
+          The piece you are looking for is not available in the current URBAN THREAD collection or the link may be outdated.
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-gutter-md mt-gutter-xl">
+          <button
+            type="button"
+            onClick={() => navigate('/collection')}
+            className="ut-btn bg-light-primary text-light-on-primary px-gutter-xl py-gutter-md rounded-none uppercase tracking-widest font-label text-label-md hover:bg-light-primary-container cursor-pointer"
+          >
+            Browse Collection
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className="ut-btn border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface px-gutter-xl py-gutter-md rounded-none uppercase tracking-widest font-label text-label-md hover:border-light-primary cursor-pointer"
+          >
+            Return Home
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return <ProductDetailsContent slug={slug} product={product} />;
+}
+
+function ProductDetailsContent({ slug, product }: { slug: string; product: Product }) {
   const { navigate, addToCart, openCartDrawer } = useStore();
-  const product = getProductBySlug(slug);
 
   const gallery = product.gallery?.length
     ? product.gallery
@@ -367,6 +405,7 @@ export function ProductDetailsPage({ slug }: { slug: string }) {
             <ImageWithFallback
               src={displayedImg}
               alt={`${product.name} in ${displayedAltColor}`}
+              loading="eager"
               className="w-full h-full object-cover"
             />
             {incomingImg !== null && (
@@ -379,6 +418,7 @@ export function ProductDetailsPage({ slug }: { slug: string }) {
                 <ImageWithFallback
                   src={incomingImg}
                   alt={`${product.name} in ${incomingAltColor}`}
+                  loading="eager"
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -600,6 +640,9 @@ export function ProductDetailsPage({ slug }: { slug: string }) {
               </summary>
               <p className="font-body text-body-sm text-light-on-surface-variant pt-gutter-xs text-pretty ut-fade-in">
                 {product.composition}
+                {product.department === 'perfumes' && product.sizes.length > 1
+                  ? ` Selected volume: ${selectedSize}.`
+                  : ''}
               </p>
             </details>
             <details className="border-b border-light-surface-container pb-gutter-sm">
@@ -607,7 +650,7 @@ export function ProductDetailsPage({ slug }: { slug: string }) {
                 Shipping &amp; Returns
               </summary>
               <p className="font-body text-body-sm text-light-on-surface-variant pt-gutter-xs text-pretty ut-fade-in">
-                Complimentary express courier delivery on orders over ₹15,000 and 30-day unworn returns with pre-paid label.
+                Free shipping on orders of ₹15,000 or more. 30-day unworn returns with pre-paid label.
               </p>
             </details>
           </div>

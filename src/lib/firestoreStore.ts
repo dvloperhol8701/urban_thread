@@ -43,7 +43,7 @@ export interface ShippingInput {
   shippingPhone: string;
   shippingAddress: string;
   shippingCity: string;
-  paymentMethod: PaymentMethod;
+  paymentMethod: 'cod';
 }
 
 function clampStr(value: string | null | undefined, max: number): string {
@@ -264,28 +264,11 @@ export async function createOrderInFirestore(
     throw new Error('Your shopping bag is empty.');
   }
 
-  const orderId = sanitizeOrderId();
-  const orderPath = `users/${uid}/orders/${orderId}`;
-  const first = cart[0];
-
-  const subtotal = roundMoney(
-    cart.reduce((acc, item) => acc + Number(item.price) * Number(item.qty), 0)
-  );
-  const tax = roundMoney(subtotal * 0.08);
-  const total = roundMoney(subtotal + tax);
-  const itemCount = cart.reduce((acc, item) => acc + Math.max(1, Math.min(10, Math.round(item.qty))), 0);
-
-  const date = new Date().toLocaleDateString('en-IN', {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  });
-
-  const paymentMethod: PaymentMethod = shipping.paymentMethod === 'cod' ? 'cod' : 'card';
-  const paymentStatus =
-    paymentMethod === 'cod' ? 'Pending (Cash on Delivery)' : 'Paid (Card / UPI)';
-  const deliveryStatus = 'Preparing Shipment';
-  const status = 'Confirmed · Preparing Shipment';
+  if (shipping.paymentMethod !== 'cod') {
+    throw new Error(
+      'Online card and UPI payments are temporarily unavailable. Please place your order using Cash on Delivery.'
+    );
+  }
 
   const shippingName = clampStr(shipping.shippingName, 120);
   const shippingPhone = clampStr(shipping.shippingPhone, 30);
@@ -295,17 +278,6 @@ export async function createOrderInFirestore(
   if (!shippingName || !shippingPhone || !shippingAddress || !shippingCity) {
     throw new Error('Please complete all required shipping details before placing your order.');
   }
-
-  const title = clampStr(
-    cart.length === 1 ? first.name : `${first.name} + ${cart.length - 1} more`,
-    200
-  );
-  const summary = clampStr(
-    `${itemCount} item${itemCount === 1 ? '' : 's'} · Ship to ${shippingName}, ${shippingCity}`,
-    400
-  );
-
-  const productSlug = clampStr(first.slug, 120).toLowerCase().replace(/[^a-z0-9-]/g, '');
 
   const toStorableOrderImageUrl = (rawImage: string, slug: string): string => {
     const trimmed = clampStr(rawImage, 1000);
@@ -318,6 +290,84 @@ export async function createOrderInFirestore(
         .replace(/[^a-z0-9-]/g, '') || 'product';
     return clampStr(`https://urban-thread.local/catalog/${safeSlug}`, 1000);
   };
+
+  const normalizedItems = cart.map((item) => {
+    const slug = clampStr(item.slug, 120).toLowerCase().replace(/[^a-z0-9-]/g, '');
+    const sku = clampStr(item.sku, 40).toUpperCase().replace(/[^A-Z0-9-]/g, '');
+    const name = clampStr(item.name, 160);
+    const rawQty = Number(item.qty);
+    const rawPrice = Number(item.price);
+
+    if (!slug || !sku || !name) {
+      throw new Error('One or more items in your bag are invalid. Please remove and re-add them.');
+    }
+    if (!Number.isFinite(rawQty) || rawQty < 1) {
+      throw new Error('One or more item quantities in your bag are invalid.');
+    }
+    if (!Number.isFinite(rawPrice) || rawPrice < 0 || rawPrice > 5000000) {
+      throw new Error('One or more item prices in your bag are invalid.');
+    }
+
+    const qty = Math.min(10, Math.round(rawQty));
+    const price = roundMoney(rawPrice);
+    const lineTotal = roundMoney(price * qty);
+
+    if (lineTotal > 50000000) {
+      throw new Error('Order line item exceeds the maximum allowed amount.');
+    }
+
+    return {
+      slug,
+      sku,
+      name,
+      size: clampStr(item.size, 40) || 'One Size',
+      color: clampStr(item.color, 60) || 'Default',
+      price,
+      qty,
+      lineTotal,
+      image: toStorableOrderImageUrl(item.image, slug),
+    };
+  });
+
+  const orderId = sanitizeOrderId();
+  const orderPath = `users/${uid}/orders/${orderId}`;
+  const first = normalizedItems[0];
+
+  const subtotal = roundMoney(
+    normalizedItems.reduce((acc, item) => acc + item.lineTotal, 0)
+  );
+  const tax = roundMoney(subtotal * 0.08);
+  const total = roundMoney(subtotal + tax);
+  const itemCount = normalizedItems.reduce((acc, item) => acc + item.qty, 0);
+
+  if (itemCount < 1 || itemCount > 100) {
+    throw new Error('Orders are limited to a maximum of 100 total items.');
+  }
+  if (subtotal > 50000000 || tax > 10000000 || total > 60000000) {
+    throw new Error('Order total exceeds the maximum allowed amount.');
+  }
+
+  const date = new Date().toLocaleDateString('en-IN', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  });
+
+  const paymentMethod: PaymentMethod = 'cod';
+  const paymentStatus = 'Pending (Cash on Delivery)';
+  const deliveryStatus = 'Preparing Shipment';
+  const status = 'Confirmed · Preparing Shipment';
+
+  const title = clampStr(
+    normalizedItems.length === 1 ? first.name : `${first.name} + ${normalizedItems.length - 1} more`,
+    200
+  );
+  const summary = clampStr(
+    `${itemCount} item${itemCount === 1 ? '' : 's'} · Ship to ${shippingName}, ${shippingCity}`,
+    400
+  );
+
+  const productSlug = first.slug;
 
   const orderDocPayload = {
     id: orderId,
@@ -333,7 +383,7 @@ export async function createOrderInFirestore(
     itemCount,
     title,
     summary,
-    image: toStorableOrderImageUrl(first.image, first.slug),
+    image: first.image,
     ...(productSlug ? { productSlug } : {}),
     shippingName,
     shippingPhone,
@@ -347,23 +397,20 @@ export async function createOrderInFirestore(
   const orderRef = doc(db, 'users', uid, 'orders', orderId);
   batch.set(orderRef, orderDocPayload);
 
-  cart.forEach((item, idx) => {
-    const qty = Math.max(1, Math.min(10, Math.round(item.qty)));
-    const price = roundMoney(Math.max(0, Number(item.price)));
-    const lineTotal = roundMoney(price * qty);
+  normalizedItems.forEach((item, idx) => {
     const itemRef = doc(db, 'users', uid, 'orders', orderId, 'items', `item-${idx}`);
     batch.set(itemRef, {
       userId: uid,
       orderId,
-      slug: clampStr(item.slug, 120).toLowerCase().replace(/[^a-z0-9-]/g, ''),
-      sku: clampStr(item.sku, 40).toUpperCase().replace(/[^A-Z0-9-]/g, ''),
-      name: clampStr(item.name, 160),
-      size: clampStr(item.size, 40) || 'One Size',
-      color: clampStr(item.color, 60) || 'Default',
-      price,
-      qty,
-      lineTotal,
-      image: toStorableOrderImageUrl(item.image, item.slug),
+      slug: item.slug,
+      sku: item.sku,
+      name: item.name,
+      size: item.size,
+      color: item.color,
+      price: item.price,
+      qty: item.qty,
+      lineTotal: item.lineTotal,
+      image: item.image,
     });
   });
 

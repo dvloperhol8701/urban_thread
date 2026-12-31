@@ -1,15 +1,53 @@
+import { lazy, Suspense } from 'react';
 import { StoreProvider, useStore } from './context/StoreContext';
 import { Layout } from './components/Layout';
 import { ThreadAI } from './components/ThreadAI';
-import { HomePage } from './pages/HomePage';
-import { ProductListingPage } from './pages/ProductListingPage';
-import { DepartmentCollectionPage } from './pages/DepartmentCollectionPage';
-import { AccessoriesHubPage } from './pages/AccessoriesHubPage';
-import { ProductDetailsPage } from './pages/ProductDetailsPage';
-import { ShoppingCartPage } from './pages/ShoppingCartPage';
-import { CreateAccountPage, SignInPage } from './pages/AuthPages';
-import { AccountPage } from './pages/AccountPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
+
+const HomePage = lazy(() =>
+  import('./pages/HomePage').then((m) => ({ default: m.HomePage }))
+);
+const ProductListingPage = lazy(() =>
+  import('./pages/ProductListingPage').then((m) => ({ default: m.ProductListingPage }))
+);
+const DepartmentCollectionPage = lazy(() =>
+  import('./pages/DepartmentCollectionPage').then((m) => ({
+    default: m.DepartmentCollectionPage,
+  }))
+);
+const AccessoriesHubPage = lazy(() =>
+  import('./pages/AccessoriesHubPage').then((m) => ({ default: m.AccessoriesHubPage }))
+);
+const ProductDetailsPage = lazy(() =>
+  import('./pages/ProductDetailsPage').then((m) => ({ default: m.ProductDetailsPage }))
+);
+const ShoppingCartPage = lazy(() =>
+  import('./pages/ShoppingCartPage').then((m) => ({ default: m.ShoppingCartPage }))
+);
+const SignInPage = lazy(() =>
+  import('./pages/AuthPages').then((m) => ({ default: m.SignInPage }))
+);
+const CreateAccountPage = lazy(() =>
+  import('./pages/AuthPages').then((m) => ({ default: m.CreateAccountPage }))
+);
+const AccountPage = lazy(() =>
+  import('./pages/AccountPage').then((m) => ({ default: m.AccountPage }))
+);
+
+function RouteLoadingFallback() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex-1 min-h-[50vh] flex flex-col items-center justify-center px-gutter-lg py-gutter-2xl bg-light-surface text-light-on-surface-variant"
+    >
+      <div className="w-6 h-6 border border-light-outline-variant border-t-light-primary rounded-full animate-spin mb-gutter-md" />
+      <span className="font-label text-label-sm uppercase tracking-widest">
+        Loading Collection
+      </span>
+    </div>
+  );
+}
 
 function StoreRouter() {
   const { route } = useStore();
@@ -54,7 +92,7 @@ function StoreRouter() {
 
   return (
     <Layout>
-      {page}
+      <Suspense fallback={<RouteLoadingFallback />}>{page}</Suspense>
       <ThreadAI />
     </Layout>
   );

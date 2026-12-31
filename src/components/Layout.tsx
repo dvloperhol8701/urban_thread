@@ -49,7 +49,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {/* Announcement Bar */}
       <div className="bg-light-primary text-light-on-primary py-gutter-sm px-gutter-lg text-center">
         <p className="font-label text-label-sm uppercase tracking-widest">
-          Complimentary Express Shipping on Orders Over ₹15,000 · Autumn / Winter Collection
+          Free shipping on orders of ₹15,000 or more · Autumn / Winter Collection
         </p>
       </div>
 

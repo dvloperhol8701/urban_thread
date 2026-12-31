@@ -88,8 +88,8 @@ service cloud.firestore {
     }
 
     function isValidOrderPayment(data) {
-      return (data.paymentMethod == 'card' && data.paymentStatus == 'Paid (Card / UPI)')
-        || (data.paymentMethod == 'cod' && data.paymentStatus == 'Pending (Cash on Delivery)');
+      return data.paymentMethod == 'cod'
+        && data.paymentStatus == 'Pending (Cash on Delivery)';
     }
 
     function isValidOrder(data, userId, orderId) {
@@ -159,6 +159,7 @@ service cloud.firestore {
         && data.total >= 0
         && data.total <= 60000000
         && data.total >= data.subtotal
+        && math.abs(data.tax - (data.subtotal * 0.08)) <= 0.05
         && math.abs((data.subtotal + data.tax) - data.total) <= 0.05
         && data.itemCount is int
         && data.itemCount >= 1
@@ -282,6 +283,7 @@ service cloud.firestore {
           && isOwner(userId)
           && existing().userId == request.auth.uid;
         allow list: if isSignedIn()
+          && isValidId(userId)
           && isOwner(userId)
           && existing().userId == request.auth.uid;
         allow create: if isSignedIn()
@@ -302,6 +304,8 @@ service cloud.firestore {
             && existing().userId == request.auth.uid
             && exists(/databases/$(database)/documents/users/$(userId)/orders/$(orderId));
           allow list: if isSignedIn()
+            && isValidId(userId)
+            && isValidOrderId(orderId)
             && isOwner(userId)
             && existing().userId == request.auth.uid;
           allow create: if isSignedIn()
@@ -310,6 +314,7 @@ service cloud.firestore {
             && isValidId(itemId)
             && isOwner(userId)
             && isValidOrderItem(incoming(), userId, orderId)
+            && !exists(/databases/$(database)/documents/users/$(userId)/orders/$(orderId))
             && existsAfter(/databases/$(database)/documents/users/$(userId)/orders/$(orderId));
           allow update: if false;
           allow delete: if false;

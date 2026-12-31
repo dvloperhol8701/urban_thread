@@ -387,11 +387,11 @@ export const REGULAR_PRODUCT_METADATA: ProductMetadata[] = [
     slug: 'noir-vetiver-eau-de-parfum',
     sku: 'UT-FR-001',
     name: 'Noir Vetiver Eau de Parfum',
-    shortDesc: 'Smoked cedar, Haitian vetiver, and black peppercorn (100ml).',
+    shortDesc: 'Smoked cedar, Haitian vetiver, and black peppercorn (50ml / 100ml).',
     description:
       'Composed in small batches in Grasse, opening with dry black peppercorn and Calabrian bergamot over smoked Atlas cedar and earthy Haitian vetiver.',
     composition:
-      '20% Fragrance Oil Concentration (Eau de Parfum). 100ml smoked apothecary glass flacon.',
+      '20% Fragrance Oil Concentration (Eau de Parfum). Smoked apothecary glass flacon (available in 50ml and 100ml).',
     price: 13500,
     category: 'accessories',
     department: 'perfumes',
@@ -415,11 +415,11 @@ export const REGULAR_PRODUCT_METADATA: ProductMetadata[] = [
     slug: 'iris-white-suede-extrait',
     sku: 'UT-FR-002',
     name: 'Iris & White Suede Extrait',
-    shortDesc: 'Florentine orris butter, ambrette seed, and soft suede (100ml).',
+    shortDesc: 'Florentine orris butter, ambrette seed, and soft suede (50ml / 100ml).',
     description:
       'A luminous skin scent built around aged Florentine iris pallida, powdery white suede, and warm musky ambrette seed.',
     composition:
-      '28% Extrait de Parfum Concentration. 100ml refillable glass flacon with matte aluminum cap.',
+      '28% Extrait de Parfum Concentration. Refillable glass flacon with matte aluminum cap (available in 50ml and 100ml).',
     price: 14500,
     category: 'accessories',
     department: 'perfumes',
@@ -441,11 +441,11 @@ export const REGULAR_PRODUCT_METADATA: ProductMetadata[] = [
     slug: 'figue-mineral-eau-de-toilette',
     sku: 'UT-FR-003',
     name: 'Figue Mineral Eau de Toilette',
-    shortDesc: 'Crushed fig leaf, sea salt, and dry white sandalwood (100ml).',
+    shortDesc: 'Crushed fig leaf, sea salt, and dry white sandalwood (50ml / 100ml).',
     description:
       'Crisp green fig leaf balanced by coastal mineral accord and dry white sandalwood for an airy, genderless daily signature.',
     composition:
-      '12% Eau de Toilette Concentration. Vegan botanical alcohol base. 100ml flacon.',
+      '12% Eau de Toilette Concentration. Vegan botanical alcohol base (available in 50ml and 100ml).',
     price: 12500,
     category: 'accessories',
     department: 'perfumes',

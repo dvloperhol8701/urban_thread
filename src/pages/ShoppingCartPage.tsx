@@ -23,7 +23,7 @@ export function ShoppingCartPage() {
   const [shippingAddress, setShippingAddress] = useState('');
   const [shippingCity, setShippingCity] = useState('');
   const [saveAsDefault, setSaveAsDefault] = useState(true);
-  const [paymentMethod, setPaymentMethod] = useState<'card' | 'cod'>('card');
+  const paymentMethod = 'cod' as const;
   const [placing, setPlacing] = useState(false);
   const [checkoutError, setCheckoutError] = useState('');
   const [removingKey, setRemovingKey] = useState<string | null>(null);
@@ -92,11 +92,18 @@ export function ShoppingCartPage() {
       setCheckoutOpen(false);
       setConfirmedOrder(record);
     } catch (err) {
-      setCheckoutError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to record your order right now. Please try again.'
-      );
+      let message = 'Unable to record your order right now. Please try again.';
+      if (err instanceof Error && err.message) {
+        try {
+          const parsed = JSON.parse(err.message) as { error?: string };
+          if (!parsed?.error) {
+            message = err.message;
+          }
+        } catch {
+          message = err.message;
+        }
+      }
+      setCheckoutError(message);
     } finally {
       setPlacing(false);
     }
@@ -287,7 +294,7 @@ export function ShoppingCartPage() {
                 <p className="font-body text-body-sm text-light-on-surface-variant mt-gutter-xs">
                   {subtotal >= 15000 || subtotal === 0
                     ? 'Complimentary express shipping applied'
-                    : 'Free express shipping on orders over ₹15,000'}
+                    : 'Free shipping on orders of ₹15,000 or more.'}
                 </p>
               </header>
 
@@ -444,30 +451,15 @@ export function ShoppingCartPage() {
                 <span className="font-label text-label-sm uppercase tracking-wider text-light-on-surface">
                   Payment Method
                 </span>
-                <div className="grid grid-cols-2 gap-gutter-sm">
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod('card')}
-                    className={`ut-btn py-gutter-sm px-gutter-md border font-label text-label-sm uppercase tracking-wider cursor-pointer ${
-                      paymentMethod === 'card'
-                        ? 'border-light-primary bg-light-primary text-light-on-primary'
-                        : 'border-light-outline-variant text-light-on-surface'
-                    }`}
-                  >
-                    Card / UPI
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod('cod')}
-                    className={`ut-btn py-gutter-sm px-gutter-md border font-label text-label-sm uppercase tracking-wider cursor-pointer ${
-                      paymentMethod === 'cod'
-                        ? 'border-light-primary bg-light-primary text-light-on-primary'
-                        : 'border-light-outline-variant text-light-on-surface'
-                    }`}
-                  >
+                <div className="border border-light-primary bg-light-primary text-light-on-primary py-gutter-sm px-gutter-md flex items-center justify-between gap-gutter-sm">
+                  <span className="font-label text-label-sm uppercase tracking-wider">
                     Cash on Delivery
-                  </button>
+                  </span>
+                  <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
                 </div>
+                <p className="font-body text-body-sm text-light-on-surface-variant bg-light-surface-container-low border border-light-outline-variant p-gutter-sm">
+                  Online card and UPI payments are temporarily unavailable. All new orders are currently placed via Cash on Delivery (payment pending until delivery).
+                </p>
               </div>
 
               {checkoutError && (

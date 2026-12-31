@@ -54,7 +54,6 @@ export function ProductListingPage() {
   }, [initialSearch]);
 
   const regularProducts = useMemo(() => PRODUCTS.filter((p) => !p.testingOnly), []);
-  const testingProducts = useMemo(() => PRODUCTS.filter((p) => p.testingOnly), []);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -307,23 +306,6 @@ export function ProductListingPage() {
               ))}
             </div>
           )}
-
-          {/* Testing-Only QA Products Section (preserved from Stitch export) */}
-          <Reveal className="border-t border-light-outline-variant pt-gutter-xl">
-            <div className="mb-gutter-lg">
-              <span className="font-label text-label-sm uppercase tracking-widest text-light-on-surface-variant">
-                Testing Only · Separate from Regular Catalog
-              </span>
-              <h2 className="font-headline text-headline-sm text-light-on-surface mt-gutter-xs">
-                Checkout Verification Items
-              </h2>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-gutter-lg items-stretch">
-              {testingProducts.map((product) => (
-                <ProductCard key={product.slug} product={product} variant="catalog" />
-              ))}
-            </div>
-          </Reveal>
         </div>
       </div>
     </div>

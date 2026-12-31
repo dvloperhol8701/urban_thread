@@ -42,11 +42,6 @@ export function DepartmentCollectionPage({ department }: DepartmentCollectionPag
     return PRODUCTS.filter((p) => !p.testingOnly && p.department === department);
   }, [department]);
 
-  const testingProducts = useMemo(
-    () => (department === 'men' ? PRODUCTS.filter((p) => p.testingOnly) : []),
-    [department]
-  );
-
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return departmentProducts
@@ -189,25 +184,6 @@ export function DepartmentCollectionPage({ department }: DepartmentCollectionPag
             </Reveal>
           ))}
         </div>
-      )}
-
-      {/* Men's QA Testing Products Section */}
-      {testingProducts.length > 0 && (
-        <Reveal className="mt-section border-t border-light-outline-variant pt-gutter-xl">
-          <div className="mb-gutter-lg">
-            <span className="font-label text-label-sm uppercase tracking-widest text-light-on-surface-variant">
-              Testing Only · Separate from Regular Catalog
-            </span>
-            <h2 className="font-headline text-headline-sm text-light-on-surface mt-gutter-xs">
-              Checkout QA Items
-            </h2>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg items-stretch">
-            {testingProducts.map((product) => (
-              <ProductCard key={product.slug} product={product} variant="catalog" />
-            ))}
-          </div>
-        </Reveal>
       )}
     </div>
   );

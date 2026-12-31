@@ -19,6 +19,7 @@ import backpackImg from '../assets/images/URBAN_THREAD_recovered_images/urban_th
 import toteBagImg from '../assets/images/URBAN_THREAD_recovered_images/urban_thread_bags_backpacks/image_3.png';
 import capKeychainImg from '../assets/images/URBAN_THREAD_recovered_images/urban_thread_everyday_accessories/image_2.png';
 import eyewearAcetateImg from '../assets/images/URBAN_THREAD_recovered_images/urban_thread_eyewear/image_2.png';
+import eyewearSquareImg from '../assets/images/URBAN_THREAD_recovered_images/urban_thread_eyewear/architectural-square-frame.png';
 import heroCampaignImg from '../assets/images/URBAN_THREAD_recovered_images/urban_thread_homepage/image_1.png';
 import catMenImg from '../assets/images/URBAN_THREAD_recovered_images/urban_thread_homepage/image_2.png';
 import catWomenImg from '../assets/images/URBAN_THREAD_recovered_images/urban_thread_homepage/image_3.png';
@@ -72,6 +73,7 @@ export const STITCH_IMAGES = {
   catAccessories: catAccessoriesImg,
   capKeychain: capKeychainImg,
   eyewearAcetate: eyewearAcetateImg,
+  eyewearSquare: eyewearSquareImg,
   eyewearBlueLight: eyewearBlueImg,
   heroCampaign: heroCampaignImg,
   catMen: catMenImg,
@@ -168,7 +170,7 @@ const PRODUCT_ASSETS: Record<string, ProductAssetAttachment> = {
   'hinoki-bergamot-body-mist': { image: STITCH_IMAGES.hinokiBergamotMist },
   'gunmetal-titanium-aviator': { image: STITCH_IMAGES.eyewearAviator },
   'sculpted-acetate-sunglasses': { image: STITCH_IMAGES.eyewearAcetate },
-  'architectural-square-frame': { image: STITCH_IMAGES.eyewearAcetate },
+  'architectural-square-frame': { image: STITCH_IMAGES.eyewearSquare },
   'mercer-blue-light-glasses': { image: STITCH_IMAGES.eyewearBlueLight },
   'atelier-40mm-dress-watch': { image: STITCH_IMAGES.watchMen },
   'lumiere-32mm-petite-watch': { image: STITCH_IMAGES.watchWomen },

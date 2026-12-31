@@ -5,9 +5,17 @@ interface ImageWithFallbackProps {
   src: string;
   alt: string;
   className?: string;
+  loading?: 'lazy' | 'eager';
+  decoding?: 'async' | 'sync' | 'auto';
 }
 
-export function ImageWithFallback({ src, alt, className = '' }: ImageWithFallbackProps) {
+export function ImageWithFallback({
+  src,
+  alt,
+  className = '',
+  loading = 'lazy',
+  decoding = 'async',
+}: ImageWithFallbackProps) {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -33,6 +41,8 @@ export function ImageWithFallback({ src, alt, className = '' }: ImageWithFallbac
     <img
       src={src}
       alt={alt}
+      loading={loading}
+      decoding={decoding}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
       className={className}

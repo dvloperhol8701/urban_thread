@@ -3,12 +3,27 @@ import { ArrowUp, Check, ChevronUp, Mic, Minus, Sparkles, X } from 'lucide-react
 import { formatINR, Product, PRODUCTS } from '../data/catalog';
 import { useStore } from '../context/StoreContext';
 import { ImageWithFallback } from './ImageWithFallback';
+import {
+  classifyAssistantIntent,
+  extractConstraints,
+  formatConstraintRecoveryReply,
+  formatNoMatchReply,
+  getDeterministicFashionEducationReply,
+  getDeterministicStoreSupportReply,
+  hasStrictConstraints,
+  matchesConstraints,
+  MAX_HISTORY_TURNS,
+  MAX_MESSAGE_LENGTH,
+  selectDeterministicMatches,
+  shouldUseGeminiForFashionEducation,
+} from '../lib/assistantFilters';
 
 interface ChatMessage {
   id: string;
   role: 'assistant' | 'user';
   text: string;
   products?: Product[];
+  fallback?: boolean;
 }
 
 const SUGGESTED = [
@@ -20,88 +35,155 @@ const SUGGESTED = [
   'How do I track my order?',
 ];
 
-function localConciergeReply(query: string): { text: string; products: Product[] } {
-  const q = query.toLowerCase();
-  const regular = PRODUCTS.filter((p) => !p.testingOnly);
+const OFFLINE_DEFINITIONAL_RE =
+  /^(?:what\s+(?:is|are|was|were)|how\s+(?:does|do|is)|why\s+(?:is|are|do|does)|explain|define|tell\s+me\s+about|what(?:'s|\s+is)\s+the\s+difference\s+between|difference\s+between)\b/i;
 
-  if (q.includes('track') || q.includes('order') || q.includes('shipping') || q.includes('return')) {
+function getOfflineGeneralKnowledgeReply(query: string): string | null {
+  const q = query.trim().toLowerCase();
+  if (!OFFLINE_DEFINITIONAL_RE.test(q) && !/\bram\b.*\bstorage\b/.test(q)) {
+    return null;
+  }
+  if (/\bchargers?\b/.test(q)) {
+    return 'A charger is a device that supplies electrical energy to recharge a rechargeable battery, such as in a phone, laptop, or tablet. It converts wall power (AC) into controlled low-voltage direct current (DC) safe for the battery.';
+  }
+  if (/\b(?:artificial\s+intelligence|\bai\b)\b/.test(q)) {
+    return 'Artificial intelligence (AI) refers to computer systems designed to perform tasks that usually require human intelligence, such as understanding language, recognizing patterns, reasoning, and generating text or images.';
+  }
+  if (/\bwi[-\s]?fi\b/.test(q)) {
+    return 'Wi-Fi is a wireless networking technology that uses radio waves to let devices like phones and laptops connect to a local network and the internet without physical cables.';
+  }
+  if (/\bram\b/.test(q) && /\bstorage\b/.test(q)) {
+    return 'RAM is temporary, high-speed memory a device uses for apps and tasks running right now, and it clears when powered off. Storage (like an SSD) holds your files, photos, and installed apps permanently.';
+  }
+  if (/\bcloud\s+computing\b/.test(q)) {
+    return 'Cloud computing is the delivery of computing resources—such as servers, storage, and software—over the internet rather than storing and running everything on a local device.';
+  }
+  return null;
+}
+
+function toUserHistoryTurns(userHistory: string[]) {
+  return userHistory
+    .slice(-MAX_HISTORY_TURNS)
+    .map((text) => ({ role: 'user' as const, text }));
+}
+
+function isZeroQuotaMessage(text: string, userHistory: string[] = []): boolean {
+  const trimmed = text.trim().slice(0, MAX_MESSAGE_LENGTH);
+  if (!trimmed) return false;
+  const historyTurns = toUserHistoryTurns(userHistory);
+  const intent = classifyAssistantIntent(trimmed, historyTurns);
+  if (intent === 'reset') return true;
+  if (intent === 'store-support') return getDeterministicStoreSupportReply(trimmed) !== null;
+  if (intent === 'fashion-education') {
+    return (
+      !shouldUseGeminiForFashionEducation(trimmed, historyTurns) &&
+      getDeterministicFashionEducationReply(trimmed) !== null
+    );
+  }
+  return false;
+}
+
+const FALLBACK_UNAVAILABLE_TEXT =
+  'Our AI assistant is temporarily unavailable right now. You can still browse our collection, ask about store policies, or try again shortly.';
+
+export function localConciergeReply(
+  query: string,
+  userHistory: string[] = []
+): { text: string; products: Product[] } {
+  const trimmed = query.trim().slice(0, MAX_MESSAGE_LENGTH);
+  if (!trimmed) {
+    return { text: FALLBACK_UNAVAILABLE_TEXT, products: [] };
+  }
+
+  const boundedHistory = toUserHistoryTurns(userHistory);
+  const intent = classifyAssistantIntent(trimmed, boundedHistory);
+  if (intent === 'reset') {
     return {
-      text: 'You can track orders anytime in My Account under Order History. Express shipping is complimentary on orders over ₹15,000, and unworn pieces may be returned within 30 days with a pre-paid label.',
+      text: 'Cleared your previous shopping filters. Tell me what you would like to explore next.',
+      products: [],
+    };
+  }
+  if (intent === 'store-support') {
+    return {
+      text: getDeterministicStoreSupportReply(trimmed) || FALLBACK_UNAVAILABLE_TEXT,
+      products: [],
+    };
+  }
+  if (intent === 'fashion-education') {
+    return {
+      text: getDeterministicFashionEducationReply(trimmed) || FALLBACK_UNAVAILABLE_TEXT,
+      products: [],
+    };
+  }
+  if (intent === 'general-knowledge') {
+    return {
+      text: getOfflineGeneralKnowledgeReply(trimmed) || FALLBACK_UNAVAILABLE_TEXT,
       products: [],
     };
   }
 
-  if (q.includes('perfume') || q.includes('fragrance') || q.includes('scent')) {
-    const isWomen = q.includes('women');
-    const items = regular.filter(
-      (p) => p.department === 'perfumes' && (!isWomen || p.subCategory === 'womens' || p.subCategory === 'unisex')
-    );
-    return {
-      text: isWomen
-        ? "Here are our refined women's and unisex botanical compositions from Grasse:"
-        : 'Explore our small-batch fragrances composed in Grasse:',
-      products: items.slice(0, 3),
-    };
-  }
+  const regular = PRODUCTS.filter((p) => !p.testingOnly);
+  const constraints = extractConstraints(trimmed, boundedHistory);
+  const hasStrict = hasStrictConstraints(constraints);
 
-  if (q.includes('aviator') || q.includes('sunglass') || q.includes('eyewear') || q.includes('glasses')) {
-    const items = regular.filter((p) => p.department === 'eyewear');
-    return {
-      text: 'Our hand-finished eyewear features Japanese beta-titanium and Mazzucchelli acetate frames:',
-      products: items.slice(0, 3),
-    };
-  }
+  const hasQualifierFilters = Boolean(
+    constraints.minPrice !== undefined ||
+      constraints.maxPrice !== undefined ||
+      constraints.gendersAny?.length ||
+      constraints.excludedGenders?.length ||
+      constraints.colorsAny?.length ||
+      constraints.excludedColors?.length ||
+      constraints.notAvailableInColors?.length ||
+      constraints.sizesAny?.length ||
+      constraints.fitsAny?.length ||
+      constraints.fitsAll?.length ||
+      constraints.excludedFits?.length ||
+      constraints.garmentTypesAny?.length ||
+      constraints.excludedGarmentTypes?.length ||
+      constraints.unsupportedGarmentTerms?.length ||
+      constraints.conflict
+  );
 
-  if (q.includes('watch') || q.includes('timepiece')) {
+  const outfitMode = /\b(?:outfit|full\s+look)\b/i.test(trimmed);
+  if (outfitMode && !hasStrict) {
     return {
-      text: 'Our Swiss-movement timepieces pair sapphire crystal with vegetable-tanned Italian calfskin:',
-      products: regular.filter((p) => p.department === 'watches'),
-    };
-  }
-
-  if (q.includes('bag') || q.includes('backpack') || q.includes('tote')) {
-    return {
-      text: 'Structured bags and technical commuter backpacks designed for daily permanence:',
-      products: regular.filter((p) => p.department === 'bags').slice(0, 3),
-    };
-  }
-
-  if (q.includes('under') && (q.includes('2,000') || q.includes('2000'))) {
-    const items = regular
-      .filter((p) => p.price <= 2000)
-      .sort((a, b) => a.price - b.price)
-      .slice(0, 3);
-    return {
-      text:
-        items.length > 0
-          ? `Here are regular collection pieces priced at or under ₹2,000, starting from ${formatINR(items[0].price)}:`
-          : 'No regular collection pieces are currently priced at or under ₹2,000.',
-      products: items,
-    };
-  }
-
-  if (q.includes('accessor') || q.includes('matching')) {
-    return {
-      text: 'To complement our charcoal and warm beige tailoring, pair brushed steel, full-grain calfskin, and smoked vetiver:',
+      text: 'An architectural Autumn / Winter look: layer the Double-Breasted Wool Overcoat over our Relaxed Cashmere Crewneck, Pleated Wide-Leg Trousers, and Calfskin Chelsea Boots.',
       products: [
-        regular.find((p) => p.slug === 'full-grain-calfskin-bifold')!,
-        regular.find((p) => p.slug === 'brushed-buckle-dress-belt')!,
-        regular.find((p) => p.slug === 'noir-vetiver-eau-de-parfum')!,
-      ].filter(Boolean),
+        regular.find((p) => p.slug === 'double-breasted-wool-overcoat'),
+        regular.find((p) => p.slug === 'pleated-wide-leg-trousers'),
+        regular.find((p) => p.slug === 'calfskin-chelsea-boots'),
+      ].filter((p): p is Product => Boolean(p)),
     };
   }
 
-  if (q.includes('outfit') || q.includes('style') || q.includes('look')) {
+  const accessoriesMode = /\bmatching\s+accessor(?:y|ies)\b/i.test(trimmed);
+  if (accessoriesMode && !hasQualifierFilters) {
     return {
-      text: 'An architectural Autumn / Winter look: layer the Double-Breasted Wool Overcoat over our Oatmeal Cashmere Crewneck, Pleated Wide-Leg Trousers, and Calfskin Chelsea Boots.',
+      text: 'To complement our charcoal and warm beige tailoring, pair full-grain calfskin leather with brushed metal hardware and Noir Vetiver:',
       products: [
-        regular.find((p) => p.slug === 'double-breasted-wool-overcoat')!,
-        regular.find((p) => p.slug === 'pleated-wide-leg-trousers')!,
-        regular.find((p) => p.slug === 'calfskin-chelsea-boots')!,
-      ].filter(Boolean),
+        regular.find((p) => p.slug === 'full-grain-calfskin-bifold'),
+        regular.find((p) => p.slug === 'brushed-buckle-dress-belt'),
+        regular.find((p) => p.slug === 'noir-vetiver-eau-de-parfum'),
+      ].filter((p): p is Product => Boolean(p)),
     };
   }
 
+  if (hasStrict) {
+    const matches = regular.filter((p) => matchesConstraints(p, constraints));
+    if (matches.length === 0) {
+      return {
+        text: formatNoMatchReply(constraints),
+        products: [],
+      };
+    }
+    const top = selectDeterministicMatches(matches, constraints, 3);
+    return {
+      text: formatConstraintRecoveryReply(constraints, top.length),
+      products: top,
+    };
+  }
+
+  const q = trimmed.toLowerCase();
   const hits = regular
     .filter((p) => `${p.name} ${p.shortDesc} ${p.searchKeywords}`.toLowerCase().includes(q))
     .slice(0, 3);
@@ -114,9 +196,141 @@ function localConciergeReply(query: string): { text: string; products: Product[]
   }
 
   return {
-    text: 'I can help you explore outerwear, knitwear, footwear, fragrances, eyewear, watches, or leather goods. Here are our standout seasonal pieces:',
-    products: regular.filter((p) => p.featuredOnHome).slice(0, 3),
+    text: FALLBACK_UNAVAILABLE_TEXT,
+    products: [],
   };
+}
+
+function renderInlineMarkdown(text: string, keyPrefix: string): React.ReactNode[] {
+  const nodes: React.ReactNode[] = [];
+  const tokenRe = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*\n]+\*)/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let tokenIdx = 0;
+
+  while ((match = tokenRe.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push(text.slice(lastIndex, match.index));
+    }
+    const token = match[0];
+    const key = `${keyPrefix}-${tokenIdx++}`;
+    if (token.startsWith('`') && token.endsWith('`')) {
+      nodes.push(
+        <code
+          key={key}
+          className="font-mono text-[12px] bg-light-surface-container px-1 py-0.5 border border-light-outline-variant/60 break-words"
+        >
+          {token.slice(1, -1)}
+        </code>
+      );
+    } else if (token.startsWith('**') && token.endsWith('**')) {
+      nodes.push(
+        <strong key={key} className="font-semibold text-light-on-surface">
+          {token.slice(2, -2)}
+        </strong>
+      );
+    } else if (token.startsWith('*') && token.endsWith('*')) {
+      nodes.push(<em key={key}>{token.slice(1, -1)}</em>);
+    }
+    lastIndex = tokenRe.lastIndex;
+  }
+
+  if (lastIndex < text.length) {
+    nodes.push(text.slice(lastIndex));
+  }
+  return nodes;
+}
+
+function FormattedMessageText({ text, isUser }: { text: string; isUser: boolean }) {
+  if (isUser) {
+    return <p className="font-body text-body-sm text-pretty whitespace-pre-wrap">{text}</p>;
+  }
+
+  const segments: Array<{ kind: 'text' | 'code'; content: string }> = [];
+  const fenceRe = /```(?:[\w+#.-]+)?\n?([\s\S]*?)```/g;
+  let lastIdx = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = fenceRe.exec(text)) !== null) {
+    if (match.index > lastIdx) {
+      segments.push({ kind: 'text', content: text.slice(lastIdx, match.index) });
+    }
+    segments.push({ kind: 'code', content: match[1].replace(/\n$/, '') });
+    lastIdx = fenceRe.lastIndex;
+  }
+  if (lastIdx < text.length) {
+    segments.push({ kind: 'text', content: text.slice(lastIdx) });
+  }
+
+  const elements: React.ReactNode[] = [];
+
+  segments.forEach((seg, segIdx) => {
+    if (seg.kind === 'code') {
+      elements.push(
+        <pre
+          key={`code-${segIdx}`}
+          className="overflow-x-auto bg-light-surface-container-low border border-light-outline-variant p-2 text-[12px] leading-relaxed font-mono text-light-on-surface"
+        >
+          <code>{seg.content}</code>
+        </pre>
+      );
+      return;
+    }
+
+    const blocks = seg.content.split(/\n{2,}/);
+    blocks.forEach((rawBlock, blockIdx) => {
+      const block = rawBlock.trim();
+      if (!block) return;
+      const lines = block.split('\n').map((l) => l.trimEnd());
+      const isBulletList = lines.every((l) => /^[-*•]\s+/.test(l.trim()));
+      const isOrderedList = lines.every((l) => /^\d+[.)]\s+/.test(l.trim()));
+
+      if (isBulletList) {
+        elements.push(
+          <ul
+            key={`ul-${segIdx}-${blockIdx}`}
+            className="list-disc pl-4 space-y-1 font-body text-body-sm text-pretty"
+          >
+            {lines.map((line, lineIdx) => (
+              <li key={lineIdx}>
+                {renderInlineMarkdown(
+                  line.trim().replace(/^[-*•]\s+/, ''),
+                  `ul-${segIdx}-${blockIdx}-${lineIdx}`
+                )}
+              </li>
+            ))}
+          </ul>
+        );
+      } else if (isOrderedList) {
+        elements.push(
+          <ol
+            key={`ol-${segIdx}-${blockIdx}`}
+            className="list-decimal pl-4 space-y-1 font-body text-body-sm text-pretty"
+          >
+            {lines.map((line, lineIdx) => (
+              <li key={lineIdx}>
+                {renderInlineMarkdown(
+                  line.trim().replace(/^\d+[.)]\s+/, ''),
+                  `ol-${segIdx}-${blockIdx}-${lineIdx}`
+                )}
+              </li>
+            ))}
+          </ol>
+        );
+      } else {
+        elements.push(
+          <p
+            key={`p-${segIdx}-${blockIdx}`}
+            className="font-body text-body-sm text-pretty whitespace-pre-line"
+          >
+            {renderInlineMarkdown(block, `p-${segIdx}-${blockIdx}`)}
+          </p>
+        );
+      }
+    });
+  });
+
+  return <div className="space-y-2">{elements}</div>;
 }
 
 export function ThreadAI() {
@@ -132,12 +346,13 @@ export function ThreadAI() {
     {
       id: 'welcome',
       role: 'assistant',
-      text: 'Welcome to URBAN THREAD. I am THREAD AI, your personal shopping assistant. Ask me for outfit styling, fragrances, eyewear, accessories, or order support.',
+      text: 'Welcome to URBAN THREAD. I am THREAD AI, your personal assistant. Ask me for outfit styling, fragrances, eyewear, accessories, order support, or general questions.',
     },
   ]);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const rateLimitedUntilRef = useRef<number>(0);
 
   // Smooth open/close transition lifecycle for chat window
   useEffect(() => {
@@ -169,14 +384,12 @@ export function ThreadAI() {
     }, 1200);
   };
 
-  const MAX_HISTORY_TURNS = 10;
-
   const sendMessage = async (rawText: string) => {
-    const text = rawText.trim();
+    const text = rawText.trim().slice(0, MAX_MESSAGE_LENGTH);
     if (!text || loading) return;
 
     const history = messages
-      .filter((msg) => msg.id !== 'welcome')
+      .filter((msg) => msg.id !== 'welcome' && !msg.fallback)
       .slice(-MAX_HISTORY_TURNS)
       .map((msg) => ({
         role: msg.role,
@@ -195,17 +408,117 @@ export function ThreadAI() {
     setInput('');
     setLoading(true);
 
+    const userHistory = messages
+      .filter((msg) => msg.id !== 'welcome' && msg.role === 'user')
+      .slice(-MAX_HISTORY_TURNS)
+      .map((msg) => msg.text);
+
+    const logFallbackDiagnostic = (reason: string, meta: Record<string, unknown> = {}) => {
+      console.warn('THREAD AI fallback', { reason, ...meta });
+    };
+
+    const appendFallback = () => {
+      const fallback = localConciergeReply(text, userHistory);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now()}`,
+          role: 'assistant',
+          text: fallback.text,
+          products: fallback.products,
+          fallback: true,
+        },
+      ]);
+    };
+
+    // Avoid repeatedly hitting Gemini-backed routes during a rate-limit cooldown,
+    // while still allowing zero-quota deterministic routes to hit the backend.
+    if (Date.now() < rateLimitedUntilRef.current && !isZeroQuotaMessage(text, userHistory)) {
+      logFallbackDiagnostic('client-cooldown', {
+        remainingMs: Math.max(0, rateLimitedUntilRef.current - Date.now()),
+      });
+      appendFallback();
+      setLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const requestTimer = window.setTimeout(() => controller.abort(), 18_000);
+
     try {
       const res = await fetch('/api/assistant', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: text, history }),
+        signal: controller.signal,
       });
 
-      if (!res.ok) throw new Error('fallback');
-      const data = (await res.json()) as { reply?: string; slugs?: string[] };
+      if (res.status === 429) {
+        const retryAfterHeader = res.headers.get('Retry-After');
+        let cooldownMs = 30_000;
+        if (retryAfterHeader) {
+          const secs = Number(retryAfterHeader);
+          if (Number.isFinite(secs) && secs > 0) {
+            cooldownMs = Math.min(Math.ceil(secs * 1000), 15 * 60_000);
+          } else {
+            const parsedDate = Date.parse(retryAfterHeader);
+            if (Number.isFinite(parsedDate) && parsedDate > Date.now()) {
+              cooldownMs = Math.min(parsedDate - Date.now(), 15 * 60_000);
+            }
+          }
+        }
+        rateLimitedUntilRef.current = Date.now() + cooldownMs;
+        let serverCode: string | undefined;
+        try {
+          const errBody = (await res.json()) as { code?: unknown };
+          if (typeof errBody?.code === 'string') serverCode = errBody.code;
+        } catch {
+          // ignore non-JSON error body
+        }
+        logFallbackDiagnostic('http-error', {
+          status: res.status,
+          code: serverCode ?? 'RATE_LIMITED',
+          cooldownMs,
+        });
+        appendFallback();
+        return;
+      }
+
+      if (!res.ok) {
+        let serverCode: string | undefined;
+        try {
+          const errBody = (await res.json()) as { code?: unknown };
+          if (typeof errBody?.code === 'string') serverCode = errBody.code;
+        } catch {
+          // ignore non-JSON error body
+        }
+        logFallbackDiagnostic('http-error', {
+          status: res.status,
+          code: serverCode ?? 'HTTP_ERROR',
+        });
+        appendFallback();
+        return;
+      }
+
+      let data: { reply?: unknown; slugs?: unknown };
+      try {
+        data = (await res.json()) as { reply?: unknown; slugs?: unknown };
+      } catch {
+        logFallbackDiagnostic('invalid-payload', { status: res.status });
+        appendFallback();
+        return;
+      }
+
+      if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        logFallbackDiagnostic('invalid-payload', { status: res.status });
+        appendFallback();
+        return;
+      }
+
+      const rawSlugs = Array.isArray(data.slugs) ? data.slugs : [];
       const seenSlugs = new Set<string>();
-      const recommended = (data.slugs ?? [])
+      const recommended = rawSlugs
+        .filter((s): s is string => typeof s === 'string')
         .map((s) => PRODUCTS.find((p) => p.slug === s && !p.testingOnly))
         .filter((p): p is Product => {
           if (!p || seenSlugs.has(p.slug)) return false;
@@ -214,29 +527,32 @@ export function ThreadAI() {
         })
         .slice(0, 3);
 
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `a-${Date.now()}`,
-          role: 'assistant',
-          text: data.reply || localConciergeReply(text).text,
-          products: recommended,
-        },
-      ]);
-    } catch {
-      // Brief pause so the smooth typing indicator feels natural even on local fallback
-      await new Promise((resolve) => window.setTimeout(resolve, 420));
-      const fallback = localConciergeReply(text);
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `a-${Date.now()}`,
-          role: 'assistant',
-          text: fallback.text,
-          products: fallback.products,
-        },
-      ]);
+      const serverReply = typeof data.reply === 'string' ? data.reply.trim() : '';
+      if (!serverReply && recommended.length === 0) {
+        logFallbackDiagnostic('empty-payload', { status: res.status });
+        appendFallback();
+      } else {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `a-${Date.now()}`,
+            role: 'assistant',
+            text: serverReply || 'Here are matching pieces from the URBAN THREAD collection:',
+            products: recommended,
+            fallback: false,
+          },
+        ]);
+      }
+    } catch (err) {
+      const errorName = err instanceof Error ? err.name : 'unknown';
+      if (errorName === 'AbortError') {
+        logFallbackDiagnostic('timeout-abort', { timeoutMs: 18_000 });
+      } else {
+        logFallbackDiagnostic('network-error', { errorName });
+      }
+      appendFallback();
     } finally {
+      window.clearTimeout(requestTimer);
       setLoading(false);
     }
   };
@@ -291,7 +607,7 @@ export function ThreadAI() {
             </div>
           </header>
 
-          <div className="p-gutter-md bg-light-surface flex flex-col gap-gutter-sm max-h-[360px] overflow-y-auto">
+          <div className="p-gutter-md bg-light-surface flex flex-col gap-gutter-sm max-h-[min(360px,52dvh)] overflow-y-auto">
             {messages.map((msg) => (
               <div key={msg.id} className="flex flex-col gap-gutter-xs ut-message-in">
                 <div
@@ -306,7 +622,7 @@ export function ThreadAI() {
                       THREAD AI
                     </p>
                   )}
-                  <p className="font-body text-body-sm text-pretty">{msg.text}</p>
+                  <FormattedMessageText text={msg.text} isUser={msg.role === 'user'} />
                 </div>
 
                 {msg.products && msg.products.length > 0 && (
@@ -319,11 +635,18 @@ export function ThreadAI() {
                           style={{ animationDelay: `${idx * 65}ms` }}
                           className="ut-message-in flex items-center gap-gutter-sm border border-light-outline-variant bg-light-surface-container-lowest p-2 transition-colors hover:border-light-primary"
                         >
-                          <ImageWithFallback
-                            src={prod.image}
-                            alt={prod.name}
-                            className="w-10 h-12 object-cover bg-light-surface-container-low shrink-0"
-                          />
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/product/${prod.slug}`)}
+                            aria-label={`View ${prod.name}`}
+                            className="shrink-0 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-light-primary"
+                          >
+                            <ImageWithFallback
+                              src={prod.image}
+                              alt={prod.name}
+                              className="w-10 h-12 object-cover bg-light-surface-container-low"
+                            />
+                          </button>
                           <div className="flex-1 min-w-0">
                             <button
                               type="button"
@@ -334,6 +657,9 @@ export function ThreadAI() {
                             </button>
                             <p className="font-body text-body-sm text-light-on-surface-variant tabular-nums">
                               {formatINR(prod.price)}
+                            </p>
+                            <p className="font-body text-[11px] text-light-on-surface-variant/85 truncate">
+                              {prod.defaultSize} · {prod.colors[0]?.name ?? 'Charcoal Black'}
                             </p>
                           </div>
                           <button
@@ -416,6 +742,7 @@ export function ThreadAI() {
             <input
               ref={inputRef}
               type="text"
+              maxLength={MAX_MESSAGE_LENGTH}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Ask THREAD AI anything..."
